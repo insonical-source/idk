@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<!--
+  CHICKWHO CHICKWARE: a poultry marketplace on the NAIROlab Text-to-SQL plumbing.
+  Same port as Nairobi Kicks: sql.js script line, AI server box, NAIROlab core (unchanged),
+  AI.sql.open + COMPUTED final_price, RULES, findItems via AI.sql.answer, Connect wiring, Think switch.
+  Design lives in section 1 (DATA), 2 (CARD), 3 (RULES). Sections 4 and 5 are the plumbing.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chickwho Chickware</title>
+<!-- PWA 1: the app's name, icon and colours, and the colour of the phone's top bar -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#F7EEDB">
+<link rel="icon" href="icon-192.png">
+<script src="https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-wasm.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#F7EEDB; --panel:#FFFBF2; --panel-2:#F1E4C8; --ink:#3A2A1B; --muted:#8A7561; --accent:#C8431F; --accent-ink:#FFF8EC; --line:#E0CFAA; --sale:#2F7D4F; }
+  * { box-sizing: border-box; }
+  body { margin:0; color:var(--ink); background:var(--bg) radial-gradient(#E6D6B2 1px, transparent 1px) 0 0/22px 22px; font-family:Nunito,"Segoe UI",Arial,sans-serif; line-height:1.4; }
+  button, input { font: inherit; }
+  .hidden { display:none !important; }
+  .top { max-width:1100px; margin:0 auto; padding:22px 64px 6px 24px; display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; }
+  .logo { font-family:Caveat,cursive; font-weight:700; font-size:38px; line-height:1; }
+  .logo span { color:var(--accent); }
+  .tagline { color:var(--muted); font-size:14px; }
+  .page { max-width:1100px; margin:0 auto; padding:18px 24px 8px; display:grid; grid-template-columns:330px 1fr; gap:36px; align-items:start; }
+  .side { position:sticky; top:16px; }
+  .note { position:relative; background:#FFF0A8; border-radius:4px 4px 18px 4px; padding:26px 22px 20px; transform:rotate(-1deg); box-shadow:0 10px 24px rgba(90,60,20,.18); }
+  .note::before { content:""; position:absolute; top:-12px; left:50%; width:90px; height:24px; margin-left:-45px; background:rgba(200,67,31,.35); transform:rotate(3deg); }
+  .note h1 { font-family:Caveat,cursive; font-size:40px; line-height:1; margin:0 0 10px; }
+  .note h1 em { font-style:normal; color:var(--accent); }
+  .note p { margin:0 0 14px; font-size:15px; }
+  .search { display:flex; flex-direction:column; gap:8px; }
+  .search input { background:#fff; border:2px solid var(--ink); border-radius:12px; padding:10px 12px; outline:none; color:var(--ink); }
+  .search button { background:var(--accent); color:var(--accent-ink); border:none; border-radius:12px; padding:10px; font-weight:700; cursor:pointer; }
+  .tries { margin:12px 0; font-size:13px; display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  .try { background:rgba(255,255,255,.7); border:1px dashed var(--ink); border-radius:999px; padding:3px 10px; cursor:pointer; color:var(--ink); font-size:13px; }
+  .try:hover { background:#fff; }
+  .helper { border-top:1px dashed rgba(58,42,27,.4); margin-top:12px; padding-top:12px; display:flex; flex-direction:column; gap:8px; font-size:13px; }
+  .think { display:flex; gap:6px; align-items:center; cursor:pointer; }
+  .think input { accent-color:var(--accent); }
+  .ai { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  .ai input { flex:1; min-width:0; background:#fff; border:1px solid var(--line); border-radius:999px; padding:6px 10px; font-size:13px; color:var(--ink); }
+  .ai button { background:transparent; border:1px solid var(--ink); border-radius:999px; padding:5px 12px; cursor:pointer; color:var(--ink); font-size:13px; }
+  #status { font-size:12px; color:var(--muted); }
+  #status.good { color:var(--sale); font-weight:700; }
+  #status.bad { color:var(--accent); font-weight:700; }
+  .section { font-family:Caveat,cursive; font-size:36px; margin:0 0 6px; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 8px; }
+  .chip { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:999px; padding:5px 14px; cursor:pointer; text-transform:capitalize; }
+  .chip.on { background:var(--ink); color:var(--accent-ink); border-color:var(--ink); font-weight:700; }
+  .count { color:var(--muted); font-size:14px; margin-bottom:14px; }
+  .grid { display:flex; flex-direction:column; gap:14px; }
+  .card { display:grid; grid-template-columns:72px 1fr auto; column-gap:16px; row-gap:2px; align-items:center; background:var(--panel); border:1px solid var(--line);
+          border-radius:16px; padding:14px 16px; box-shadow:0 3px 0 var(--line); transition:transform .15s; }
+  .card:nth-child(odd) { transform:rotate(-.35deg); } .card:nth-child(even) { transform:rotate(.3deg); }
+  .card:hover { transform:rotate(0) translateY(-2px); }
+  .pic { grid-column:1; grid-row:1 / span 4; width:72px; height:72px; border-radius:50%; background:var(--panel-2); display:flex; align-items:center; justify-content:center; font-size:40px; }
+  .title { grid-column:2; grid-row:1; font-family:Caveat,cursive; font-weight:700; font-size:28px; line-height:1.1; }
+  .sub { grid-column:2; grid-row:2; color:var(--muted); font-size:13px; }
+  .meta { grid-column:2; grid-row:3; color:var(--muted); font-size:13px; }
+  .extra { grid-column:2; justify-self:start; background:#FFF0A8; color:var(--ink); font-size:12px; border-radius:6px; padding:2px 8px; margin-top:4px; }
+  .price { grid-column:3; grid-row:1; justify-self:end; font-family:Caveat,cursive; font-size:32px; font-weight:700; color:var(--accent); }
+  .was { color:var(--muted); font-size:15px; text-decoration:line-through; margin-left:8px; font-weight:400; }
+  .badge { grid-column:3; grid-row:2; justify-self:end; background:var(--sale); color:#fff; font-size:12px; font-weight:700; border-radius:999px; padding:2px 10px; }
+  .tag { grid-column:3; grid-row:3; justify-self:end; background:var(--panel-2); color:var(--muted); font-size:12px; border-radius:999px; padding:2px 10px; text-transform:capitalize; }
+  .back { background:transparent; border:1px solid var(--ink); border-radius:999px; padding:6px 16px; cursor:pointer; color:var(--ink); margin:0 0 16px; }
+  .answer { background:#fff; border:2px solid var(--ink); border-radius:18px 18px 18px 4px; padding:14px 18px; font-size:17px; margin-bottom:16px; white-space:pre-wrap; }
+  .answer::before { content:"🐔 The helper says"; display:block; font-family:Caveat,cursive; font-size:22px; color:var(--accent); }
+  .timing { color:var(--muted); font-size:13px; margin:-6px 0 14px; }
+  details { margin-top:18px; color:var(--muted); }
+  pre { background:#FFF8E6; border:1px solid var(--line); border-radius:10px; padding:12px; color:var(--ink); white-space:pre-wrap; font-family:Consolas,monospace; }
+  footer { color:var(--muted); font-size:13px; text-align:center; padding:30px 0 40px; }
+  @media (max-width:860px) { .page { grid-template-columns:minmax(0,1fr); gap:24px; } .side { position:static; } }
+  .side, .content { min-width:0; }
+  .dancer { position: fixed; top: 2px; right: 6px; z-index: 20; font-size: 18px; line-height: 1; padding: 2px 4px; background: none; border: none; cursor: pointer;
+            display: inline-block; transform-origin: 50% 100%; animation: dance .8s ease-in-out infinite; }
+  @keyframes dance {
+    0%   { transform: translateY(0) rotate(-14deg) scaleX(1); }
+    25%  { transform: translateY(-4px) rotate(0deg) scaleX(1); }
+    50%  { transform: translateY(0) rotate(14deg) scaleX(-1); }
+    75%  { transform: translateY(-4px) rotate(0deg) scaleX(-1); }
+    100% { transform: translateY(0) rotate(-14deg) scaleX(1); }
+  }
+  @media (prefers-reduced-motion: reduce) { .dancer { animation: none; } }
+  .game { position: fixed; inset: 0; z-index: 50; background: rgba(10,8,5,.92); display: flex; align-items: center; justify-content: center; }
+  .stage { position: relative; width: min(320px, 92vw); }
+  #gc { width: 100%; height: auto; display: block; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; touch-action: manipulation; }
+  .gpanel { position: absolute; inset: 0; background: rgba(20,17,12,.94); border-radius: 16px; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; }
+  .gpanel h2 { font-family: "Space Grotesk", sans-serif; margin: 0; }
+  .gpanel p { color: var(--muted); margin: 0; line-height: 1.5; }
+  .gbtns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .gbtn { background: var(--accent); color: var(--accent-ink); border: none; border-radius: 999px; padding: 8px 18px; font-weight: 600; cursor: pointer; }
+  .gbtn:last-child:not(:first-child) { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .deal { display: inline-block; margin-top: 16px; background: var(--panel); border: 1px solid var(--accent); color: var(--accent);
+          border-radius: 999px; padding: 6px 14px; font-size: 14px; }
+
+  .deal { margin-top:12px; background:#fff; border:2px solid var(--sale); color:var(--sale); border-radius:12px; padding:8px 12px; font-weight:700; font-size:14px; }
+  .game { --ink:#F6F1E7; --muted:#A89F8C; --panel:#1F1A12; --line:#342D20; --accent:#FFC83D; --accent-ink:#14110C; color:var(--ink); }
+  .gpanel h2 { font-family:Caveat,cursive; font-size:32px; }
+  .buy { grid-column:3; grid-row:4; justify-self:end; background:var(--accent); color:var(--accent-ink); border:none; border-radius:999px; padding:6px 18px; font-weight:700; cursor:pointer; margin-top:6px; }
+  .ordersbtn { margin-left:auto; background:var(--panel); border:1px solid var(--ink); border-radius:999px; padding:6px 14px; cursor:pointer; color:var(--ink); }
+  .checkout { position:fixed; inset:0; z-index:40; background:rgba(58,42,27,.55); display:flex; align-items:center; justify-content:center; padding:16px; }
+  .sheet { width:min(420px,100%); max-height:92vh; overflow:auto; background:var(--panel); color:var(--ink); border:2px solid var(--ink); border-radius:18px; padding:22px; box-shadow:0 20px 50px rgba(0,0,0,.35); }
+  .sheet h2 { font-family:Caveat,cursive; font-size:34px; margin:0 0 4px; }
+  .sheet .sm { color:var(--muted); font-size:13px; margin:0 0 14px; }
+  .sheet label { display:block; font-size:13px; font-weight:700; margin-bottom:10px; }
+  .sheet input, .sheet select { display:block; width:100%; margin-top:4px; padding:9px 11px; border:1px solid var(--line); border-radius:10px; background:#fff; color:var(--ink); }
+  .sheet .total { font-family:Caveat,cursive; font-size:30px; color:var(--accent); }
+  .sheet .err { color:var(--accent); font-size:13px; min-height:18px; }
+  .sheet .demo { color:var(--muted); font-size:12px; margin:10px 0 0; }
+  .sheet .row { display:flex; gap:8px; margin-top:10px; }
+  .sheet .line { padding:3px 0; font-size:15px; }
+  .order { border-top:1px dashed var(--line); padding:10px 0; font-size:14px; }
+  .pbtn { background:var(--accent); color:var(--accent-ink); border:none; border-radius:12px; padding:10px 18px; font-weight:700; cursor:pointer; }
+  .pbtn:disabled { opacity:.6; cursor:default; }
+  .sbtn { background:transparent; border:1px solid var(--ink); color:var(--ink); border-radius:12px; padding:10px 18px; cursor:pointer; }
+  .spin { width:34px; height:34px; border:4px solid var(--panel-2); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; margin:14px auto; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .phone { background:#1B1B1F; border-radius:26px; padding:14px; margin:10px 0; }
+  .screen { background:#fff; border-radius:14px; padding:16px; text-align:center; }
+  .screen .mp { color:#2F7D4F; font-weight:800; letter-spacing:.08em; margin-bottom:6px; }
+  .screen p { margin:6px 0; font-size:14px; }
+  .screen input { text-align:center; letter-spacing:.4em; font-size:20px; }
+  .sms { background:#E7F6E7; border-left:4px solid #2F7D4F; border-radius:10px; padding:10px 12px; font-size:14px; margin:8px 0 12px; }
+  .steps { display:flex; flex-wrap:wrap; gap:6px 12px; font-size:13px; color:var(--muted); margin:10px 0; }
+  .steps .done { color:var(--sale); font-weight:700; }
+  .tabs { display:flex; gap:6px; margin-left:12px; }
+  .tab { background:transparent; border:1px solid var(--line); border-radius:999px; padding:6px 16px; cursor:pointer; color:var(--ink); font-weight:600; }
+  .tab.on { background:var(--ink); color:var(--accent-ink); border-color:var(--ink); }
+  .page.on-settings { grid-template-columns:1fr; }
+  .page.on-settings .side { display:none; }
+  .setcard { max-width:560px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:20px 22px; box-shadow:0 3px 0 var(--line); display:flex; flex-direction:column; gap:12px; }
+  .setcard h3 { font-family:Caveat,cursive; font-size:28px; margin:0; }
+  .setcard p { margin:0; font-size:14px; }
+  .setcard .sm { color:var(--muted); font-size:13px; }
+  .setcard .ai input { font-size:14px; padding:8px 12px; }
+  .helper .try { padding:1px 10px; }
+  .setcard + .setcard { margin-top:16px; }
+  .setrow { display:flex; flex-direction:column; gap:4px; font-size:13px; font-weight:700; }
+  .setrow input, .setrow select { padding:8px 12px; border:1px solid var(--line); border-radius:10px; background:#fff; color:var(--ink); font-size:14px; font-weight:400; }
+  .setrow input[type=range] { padding:0; accent-color:var(--accent); }
+  .chk { display:flex; align-items:center; gap:8px; font-size:14px; cursor:pointer; }
+  .chk input { accent-color:var(--accent); }
+  .setcard .row { display:flex; gap:8px; flex-wrap:wrap; }
+  /* PWA 2: phones */
+  @media (max-width: 600px) {
+    .top { padding: 12px 14px 4px; gap: 6px 10px; }
+    .logo { font-size: 28px; flex-basis: 100%; padding-right: 36px; }
+    .tagline { display: none; }
+    .tabs { margin-left: 0; }
+    .tab { padding: 5px 10px; font-size: 13px; }
+    .ordersbtn { padding: 5px 10px; font-size: 13px; }
+    .page { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 12px 14px 4px; }
+    .side, .content { min-width: 0; }
+    .side { position: static; }
+    .note { transform: none; padding: 22px 18px 16px; }
+    .note h1 { font-size: 32px; }
+    .search input, .ai input, .sheet input, .sheet select, .setrow input, .setrow select { font-size: 16px; min-width: 0; }
+    body.online:not(.show-server) .setcard .ai input, body.online:not(.show-server) .setcard .ai button { display: none; }
+    #status { cursor: pointer; border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; }
+    .chips { flex-wrap: nowrap; overflow-x: auto; margin-right: -14px; padding-right: 14px; scrollbar-width: none; }
+    .chip { white-space: nowrap; }
+    .card, .card:nth-child(odd), .card:nth-child(even) { transform: none; grid-template-columns: 56px 1fr auto; column-gap: 12px; padding: 12px; }
+    .card:hover { transform: none; }
+    .pic { width: 56px; height: 56px; font-size: 30px; }
+    .title { font-size: 24px; }
+    .price { font-size: 22px; text-align: right; }
+    .was { display: block; margin-left: 0; font-size: 13px; }
+    .answer { font-size: 15px; }
+    .sheet { padding: 18px; }
+  }
+</style>
+</head>
+<body>
+<button class="dancer" id="dancer" title="Dance with me for a discount!" aria-label="Play the chicken rhythm game">🐔</button>
+<div id="game" class="game hidden">
+  <div class="stage">
+    <canvas id="gc" width="320" height="480"></canvas>
+    <div id="gpanel" class="gpanel hidden"><h2 id="gtitle"></h2><p id="gtext"></p><div id="gbtns" class="gbtns"></div></div>
+  </div>
+</div>
+<div id="checkout" class="checkout hidden"><div class="sheet" id="sheet"></div></div>
+<header class="top">
+  <div class="logo">🐔 Chickwho <span>Chickware</span></div>
+  <div class="tagline">Chickens from Nairobi's farmers and chicken companies</div>
+  <nav class="tabs"><button class="tab on" id="tabshop">🛒 Shop</button><button class="tab" id="tabset">⚙️ Settings</button></nav>
+  <button class="ordersbtn" id="orders">🧾 My orders</button>
+</header>
+
+<main class="page">
+  <aside class="side">
+    <div class="note">
+      <h1>Habari! <em>What kind of chicken are you after?</em></h1>
+      <p>Type it the way you'd tell a seller. Our AI helper will walk the stalls for you.</p>
+      <div class="search">
+        <input id="question" placeholder="e.g. cheapest chicken under 2k">
+        <button id="ask">Ask the helper</button>
+      </div>
+      <div class="tries">Try: <button class="try">cheapest chicken under 2k</button><button class="try">a good layer for eggs</button><button class="try">I am broke</button></div>
+      <div id="deal" class="deal hidden"></div>
+    </div>
+  </aside>
+
+  <div class="content">
+    <section id="view-catalogue">
+      <h2 class="section">Today's stalls</h2>
+      <div id="chips" class="chips"></div>
+      <div id="count" class="count"></div>
+      <div id="grid" class="grid"></div>
+    </section>
+
+    <section id="view-results" class="hidden">
+      <button class="back" id="back">← Back to all stalls</button>
+      <div id="answer" class="answer"></div>
+      <div id="timing" class="timing"></div>
+      <details id="thinkBox" class="hidden"><summary>What the AI was thinking</summary><pre id="thinking"></pre></details>
+      <div id="resultGrid" class="grid"></div>
+      <details id="sqlBox" class="hidden"><summary>How the AI found these (the SQL it wrote)</summary><pre id="sql"></pre></details>
+    </section>
+
+    <section id="view-settings" class="hidden">
+      <h2 class="section">Settings</h2>
+      <div class="setcard">
+        <h3>AI helper</h3>
+        <p>The AI helper answers your questions about the stalls. Paste the web address from your Colab notebook (it changes every time you start Colab), then press Connect.</p>
+        <div class="ai">
+          <input id="url" placeholder="AI helper URL from Colab">
+          <button id="connect">Connect</button>
+          <span id="status">AI offline</span>
+        </div>
+        <label class="think" title="The AI reasons before searching: better results, but slower"><input type="checkbox" id="think"> 🧠 Think harder (slower, smarter)</label>
+        <p class="sm">Thinking makes the AI check its work before searching: better answers, but slower.</p>
+      </div>
+      <div class="setcard">
+        <h3>AI search options</h3>
+        <label class="setrow">Model name <input id="s-model" placeholder="qwen3:8b"></label>
+        <label class="setrow">Creativity: <span id="s-tempval"></span> <input id="s-temp" type="range" min="0" max="1" step="0.1"></label>
+        <label class="chk"><input type="checkbox" id="s-sql"> Show the SQL the AI wrote under search results</label>
+      </div>
+      <div class="setcard">
+        <h3>Your details</h3>
+        <p class="sm">Used to fill in the checkout for you. Saved in this browser only.</p>
+        <label class="setrow">Name <input id="s-name" autocomplete="name"></label>
+        <label class="setrow">Phone number <input id="s-phone" placeholder="0712345678" inputmode="tel"></label>
+      </div>
+      <div class="setcard">
+        <h3>Look and shop</h3>
+        <label class="setrow">Colour <select id="s-accent"><option value="#C8431F">Tomato</option><option value="#2F7D4F">Forest</option><option value="#2B6CB0">Ocean</option><option value="#7B4BB7">Plum</option></select></label>
+        <label class="setrow">Text size <select id="s-size"><option value="small">Small</option><option value="normal">Normal</option><option value="large">Large</option></select></label>
+        <label class="setrow">Sort the stalls <select id="s-sort"><option value="default">Default order</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="young">Youngest first</option></select></label>
+        <label class="chk"><input type="checkbox" id="s-dancer"> Show the dancing chicken (and the rhythm game)</label>
+      </div>
+      <div class="setcard">
+        <h3>Rhythm game</h3>
+        <label class="setrow">Difficulty <select id="s-level"><option value="hard">Hard</option><option value="veryhard">Very hard</option><option value="insane">Insanely hard</option></select></label>
+        <div><button class="sbtn" id="s-resetdeal">Reset my rhythm discount</button></div>
+      </div>
+      <div class="setcard">
+        <h3>Your data</h3>
+        <p class="sm">Orders and settings live in this browser only.</p>
+        <div class="row"><button class="sbtn" id="s-clearorders">Delete my orders</button><button class="sbtn" id="s-resetall">Reset all settings</button></div>
+      </div>
+    </section>
+  </div>
+</main>
+<footer>Made in Nairobi with love · Chickwho Chickware, a NAIROlab demo shop · prices in KSh</footer>
+
+<script>
+/* ═══════════════════════════ NAIROLAB CORE — START ═══════════════════════════
+   Shared functions for NAIROlab apps (core v2). Don't edit this block: build on it. */
+const AI = (() => {
+  let BASE = "";
+  const STORE_KEY = "nairolab_table:" + location.pathname.replace(/index\.html$/, "");   // one saved table per app
+  const SQLJS_FILES = "https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/";
+  const settings = { chatModel: "qwen3:8b", temperature: 0.2, think: false };   // think: reason before answering (slower)
+
+  // ── Talking to the server ──────────────────────────────────────────────
+  async function request(path, body) {
+    if (!BASE) throw new Error("Not connected. Paste the tunnel URL and press Connect.");
+    const options = body === undefined ? {} :
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+    const reply = await fetch(BASE + path, options);
+    if (!reply.ok) throw new Error("HTTP " + reply.status + " from " + path + ": " + (await reply.text()).slice(0, 200));
+    return reply;
+  }
+
+  async function connect(url) {
+    const clean = String(url || "").trim().replace(/\/+$/, "");
+    if (!/^https?:\/\//.test(clean)) throw new Error("The URL must start with https://");
+    BASE = clean;
+    try {
+      const data = await (await request("/api/tags")).json();
+      return data.models.map((m) => m.name);
+    } catch (error) { BASE = ""; throw error; }
+  }
+
+  function cleanUp(text) {             // remove <think>…</think> in case thinking wasn't switched off
+    return text.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").trim();
+  }
+
+  // onThinking(textSoFar) streams the model's reasoning when thinking is on
+  async function chat(messages, { system, onToken, onThinking, think = settings.think } = {}) {
+    const all = system ? [{ role: "system", content: system }, ...messages] : messages;
+    const reply = await request("/api/chat", {
+      model: settings.chatModel, messages: all, stream: true, think: Boolean(think),
+      options: { temperature: settings.temperature },
+    });
+    const reader = reply.body.getReader();          // Ollama sends one JSON object per line
+    const decoder = new TextDecoder();
+    let pending = "", text = "", thinking = "";
+    const take = (line) => {
+      if (!line.trim()) return;
+      const chunk = JSON.parse(line);
+      if (chunk.error) throw new Error(chunk.error);
+      const message = chunk.message || {};
+      if (message.thinking) { thinking += message.thinking; if (onThinking) onThinking(thinking); }
+      text += message.content || "";
+      if (message.content && onToken) onToken(cleanUp(text));
+    };
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      pending += decoder.decode(value, { stream: true });
+      const lines = pending.split("\n");
+      pending = lines.pop();
+      lines.forEach(take);
+    }
+    take(pending);
+    return cleanUp(text);
+  }
+
+  const ask = (prompt, options) => chat([{ role: "user", content: prompt }], options);
+
+  function explain(error) {
+    const text = String((error && error.message) || error);
+    if (/Failed to fetch|NetworkError|Load failed|fetch failed/.test(text))
+      return "Could not reach the server. Check the URL, that the Colab cell is still running, and that this is the newest tunnel URL.";
+    if (text.includes("HTTP 403")) return "The server refused the request (403). Check the Colab notebook's OLLAMA_ORIGINS and host-header settings.";
+    if (/model .*not found/i.test(text)) return "The server doesn't have that model. Pull it in Colab first. (" + text + ")";
+    return text;
+  }
+
+  // ── SQL: one table in an SQLite database inside the browser ────────────
+  const sql = {
+    SQL: null, db: null, table: null, columns: [], types: [], numberColumns: [], source: "", computed: {},
+    exampleRows: 0,       // rows of real data shown to the AI. Small models tend to copy them as filters, so 0 by default.
+
+    // Open the page's catalogue. Edits saved on this laptop are kept, unless the page's CSV has changed.
+    // computed = { column_name: "SQL formula" } adds columns SQLite works out from the others.
+    async open(tableName, csvText, { computed = {} } = {}) {
+      this.computed = computed;
+      const source = fingerprint(csvText);
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) {}
+      if (saved && saved.table === tableName && saved.source === source) {
+        try { return { ...(await this.loadCSV(tableName, saved.csv, source)), restored: true }; } catch (e) {}
+      }
+      return { ...(await this.loadCSV(tableName, csvText, source)), restored: false };
+    },
+
+    async loadCSV(tableName, csvText, source = fingerprint(csvText)) {
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(tableName)) throw new Error("Table name: letters, digits and _ only.");
+      if (!this.SQL) this.SQL = await initSqlJs({ locateFile: (file) => SQLJS_FILES + file });
+      const lines = csvText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      if (lines.length < 2) throw new Error("The CSV needs a header line and at least one row.");
+      const columns = lines[0].split(",").map((c) => c.trim().toLowerCase().replace(/[^a-z0-9_]+/g, "_"));
+      const rows = lines.slice(1).map((l) => l.split(",").map((v) => v.trim()));
+      const bad = rows.findIndex((r) => r.length !== columns.length);
+      if (bad >= 0) throw new Error("Row " + (bad + 2) + " has " + rows[bad].length + " values, but there are " + columns.length + " columns.");
+
+      const isNumber = (v) => /^-?\d+(\.\d+)?$/.test(v);
+      const types = columns.map((_, i) => {
+        const values = rows.map((r) => r[i]).filter((v) => v !== "");
+        if (values.length && values.every((v) => /^-?\d+$/.test(v))) return "INTEGER";
+        if (values.length && values.every(isNumber)) return "REAL";
+        return "TEXT";
+      });
+
+      this.db = new this.SQL.Database();
+      this.db.run("CREATE TABLE " + tableName + " (" + columns.map((c, i) => c + " " + types[i]).join(", ") + ")");
+      this.table = tableName;
+      this.source = source;
+      this.columns = columns;
+      this.types = types;
+      this.numberColumns = columns.filter((_, i) => types[i] !== "TEXT");
+      const marks = columns.map(() => "?").join(", ");
+      for (const r of rows) this.db.run("INSERT INTO " + tableName + " (" + columns.join(", ") + ") VALUES (" + marks + ")", this.convert(r));
+      for (const [name, formula] of Object.entries(this.computed)) {     // e.g. final_price from price and discount
+        if (!/^[a-z_][a-z0-9_]*$/.test(name)) throw new Error("Computed column names: lower-case letters, digits and _ only.");
+        try { this.db.run("ALTER TABLE " + tableName + " ADD COLUMN " + name + " REAL GENERATED ALWAYS AS (" + formula + ") VIRTUAL"); }
+        catch (error) { throw new Error("Computed column " + name + ": " + error.message); }
+      }
+      this.save();
+      return { columns, rowCount: rows.length };
+    },
+
+    // Turn typed-in text into the right kind of value for each column (or stop with a clear message)
+    convert(values) {
+      if (values.length !== this.columns.length) throw new Error("Expected " + this.columns.length + " values.");
+      return values.map((value, i) => {
+        const v = String(value ?? "").trim();
+        if (v.includes(",")) throw new Error(this.columns[i] + ": commas aren't allowed in values.");
+        if (v === "") return null;
+        if (this.types[i] === "TEXT") return v;
+        if (!/^-?\d+(\.\d+)?$/.test(v)) throw new Error(this.columns[i] + " must be a number.");
+        return Number(v);
+      });
+    },
+
+    // ── Business edits: the page's own SQL, never the model's ──
+    rows() {                                  // every row, with SQLite's row id for editing and deleting
+      if (!this.db) return { columns: [], ids: [], rows: [] };
+      const res = this.db.exec("SELECT rowid, " + this.columns.join(", ") + " FROM " + this.table);
+      const values = res.length ? res[0].values : [];
+      return { columns: this.columns, ids: values.map((r) => r[0]), rows: values.map((r) => r.slice(1)) };
+    },
+    addRow(values) {
+      if (!this.db) throw new Error("No table yet. Load a CSV first.");
+      this.db.run("INSERT INTO " + this.table + " (" + this.columns.join(", ") + ") VALUES (" + this.columns.map(() => "?").join(", ") + ")", this.convert(values));
+      this.save();
+    },
+    updateRow(id, values) {
+      this.db.run("UPDATE " + this.table + " SET " + this.columns.map((c) => c + " = ?").join(", ") + " WHERE rowid = ?",
+                  [...this.convert(values), id]);
+      this.save();
+    },
+    deleteRow(id) {
+      this.db.run("DELETE FROM " + this.table + " WHERE rowid = ?", [id]);
+      this.save();
+    },
+    toCSV() {
+      const { columns, rows } = this.rows();
+      return [columns.join(", "), ...rows.map((r) => r.map((v) => v ?? "").join(", "))].join("\n");
+    },
+
+    // ── Saved on this laptop, so a page refresh keeps the data ──
+    save() {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify({ table: this.table, source: this.source, csv: this.toCSV() })); } catch (e) {}
+    },
+    async restore() {                          // reload the saved table, if there is one
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) {}
+      if (!saved || !saved.table) return null;
+      try { return await this.loadCSV(saved.table, saved.csv, saved.source); } catch (e) { return null; }   // e.g. every row was deleted
+    },
+    forget() {
+      try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+      this.db = null; this.table = null; this.columns = []; this.types = []; this.numberColumns = [];
+    },
+
+    run(query) {
+      if (!this.db) throw new Error("No table yet. Load a CSV first.");
+      if (!isSingleSelect(query)) throw new Error("Blocked: only a single SELECT query is allowed.");
+      this.db.exec("PRAGMA query_only = 1");               // the database refuses any change
+      try {
+        const result = this.db.exec(query);
+        return result.length ? { columns: result[0].columns, rows: result[0].values } : { columns: [], rows: [] };
+      } finally {
+        this.db.exec("PRAGMA query_only = 0");
+      }
+    },
+
+    describe() {
+      if (!this.db) return "";
+      const schema = this.db.exec("SELECT sql FROM sqlite_master WHERE name = '" + this.table + "'")[0].values[0][0];
+      const lines = [schema, ""];
+      if (this.exampleRows > 0) {
+        const sample = this.db.exec("SELECT * FROM " + this.table + " LIMIT " + Number(this.exampleRows))[0];
+        if (sample) lines.push("Example rows (they show the format only, not what the customer wants):",
+                               sample.columns.join(" | "), ...sample.values.map((r) => r.join(" | ")), "");
+      }
+      for (const c of this.columns) {
+        if (this.numberColumns.includes(c)) continue;
+        const res = this.db.exec("SELECT DISTINCT " + c + " FROM " + this.table + " WHERE " + c + " IS NOT NULL LIMIT 16");
+        const values = res.length ? res[0].values.map((v) => v[0]) : [];
+        if (values.length && values.length <= 15) lines.push("Values in " + c + ": " + values.sort().join(", "));
+      }
+      return lines.join("\n");
+    },
+
+    // Thinking (AI.settings.think) is used for writing the SQL, the hard step. The summary never thinks.
+    async answer(question, { rules = "", onToken, onThinking, wholeRows = false } = {}) {
+      const whole = wholeRows ? "\n- Start the query with SELECT * so every column is returned." : "";
+      if (!this.db) return { sql: "", columns: [], rows: [], answer: "", error: "No table yet. Load a CSV first." };
+      const reply = await ask(`You write SQLite queries.
+The table:
+${this.describe()}
+
+Rules:
+${rules}
+- Today's date is ${new Date().toISOString().slice(0, 10)}.
+- Match text with LIKE so capital letters and spelling slips still match.
+- Use only the columns listed in the table above.
+- Only add conditions that the question asks for.
+- Return at most 20 rows.${whole}
+- Reply with ONE SQLite SELECT query and nothing else.
+
+Question: ${question}`, { onThinking });                                    // 1. the model writes SQL
+      const query = extractSQL(reply);
+      let result;
+      try { result = this.run(query); }                                     // 2. the app runs it, read-only
+      catch (error) { return { sql: query, columns: [], rows: [], answer: "", error: String(error.message || error) }; }
+      if (!result.rows.length) return { sql: query, ...result, answer: "No matches.", error: "" };
+      const table = [result.columns.join(" | "), ...result.rows.map((r) => r.join(" | "))].join("\n");
+      const answer = await ask(`Question: ${question}
+Results from the database:
+${table}
+
+Using only these results, answer in 2-3 short, friendly sentences.`, { onToken, think: false });   // 3. the model sums up
+      return { sql: query, ...result, answer, error: "" };
+    },
+  };
+
+  function fingerprint(text) {               // a short code that changes whenever the text changes
+    let h = 5381;
+    for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+    return h.toString(36) + "-" + text.length;
+  }
+
+  function extractSQL(text) {
+    const fenced = text.match(/```(?:sql)?\s*([\s\S]*?)```/i);
+    return (fenced ? fenced[1] : text).trim().replace(/;\s*$/, "").trim();
+  }
+  function isSingleSelect(query) {
+    const first = (query.trim().split(/\s+/)[0] || "").toUpperCase();
+    return (first === "SELECT" || first === "WITH") && !query.includes(";");
+  }
+
+  return { settings, connect, chat, ask, explain, sql, extractSQL, isSingleSelect };
+})();
+/* ════════════════════════════ NAIROLAB CORE — END ════════════════════════════ */
+</script>
+
+<script>
+/* ═══ 1. THE CATALOGUE: one chicken per line. First line = column names. No commas inside values.
+   age is in weeks (0 = day-old chick). offer_until is YYYY-MM-DD; leave it empty when there is no offer. ═══ */
+const CATALOGUE_CSV = `dealer, area, make, breed, age, body_type, use, price_ksh, discount_percent, offer_until
+Kuku Kings, Ruiru, SunriseHatch, Kienyeji, 28, free-range, dual-purpose, 1500, 10, 2026-12-20
+Kuku Kings, Ruiru, SunriseHatch, Kienyeji, 0, day-old chick, dual-purpose, 120, 0,
+Happy Hens Farm, Kiambu, GoldenYolk, Isa Brown, 18, layer, eggs, 950, 15, 2026-12-10
+Happy Hens Farm, Kiambu, GoldenYolk, Isa Brown, 0, day-old chick, eggs, 110, 0,
+Limuru Layers, Limuru, FarmFresh, Rhode Island Red, 20, layer, eggs, 1100, 0,
+Savannah Birds, Thika, Savannah Chicks, Kuroiler, 12, hybrid, dual-purpose, 800, 20, 2026-11-30
+Savannah Birds, Thika, Savannah Chicks, Sasso, 10, hybrid, meat, 750, 0,
+Broiler Bros, Ruaka, FarmFresh, Cobb 500, 6, broiler, meat, 650, 5, 2026-12-31
+Broiler Bros, Ruaka, FarmFresh, Ross 308, 5, broiler, meat, 600, 0,
+Gikomba Kuku Market, Gikomba, SunriseHatch, Kienyeji, 52, free-range, meat, 1800, 0,
+Highland Showbirds, Nyeri, GoldenYolk, Silkie, 16, ornamental, show, 2500, 10, 2026-11-15
+Carton Kuku, Gikomba, BoxHatch, Cardboard, 0, flat-pack, decoration, 50, 0,`;
+
+/* ═══ 2. WHICH COLUMN GOES WHERE ON A CARD ═══ */
+const CARD = {
+  title: "breed", subtitle: "make", tag: "use",
+  price: "price_ksh", discount: "discount_percent", offerEnd: "offer_until",
+  details: ["body_type", "age", "dealer", "area"],
+  category: "use",                   // used by the filter chips
+};
+const MONEY = (n) => "KSh " + Math.round(n).toLocaleString();
+const FORMAT = { age: (w) => (Number(w) === 0 ? "day-old" : w + " weeks old") };   // how a column is shown on a card
+const TODAY = new Date().toISOString().slice(0, 10);
+let GAME_OFF = 0;                          // extra % off everything, won in the rhythm game
+function pictureFor(item) {                // the data has no picture column, so pick an emoji
+  if (/cardboard/i.test(item.breed)) return "📦";
+  if (Number(item.age) === 0) return "🐣";
+  return item.use === "eggs" ? "🥚" : "🐔";
+}
+const offerOn = (item) => Number(item[CARD.discount]) > 0 && String(item[CARD.offerEnd] || "") >= TODAY;
+
+/* ═══ 3. THE DATA: the NAIROlab core keeps the catalogue in SQLite ═══ */
+// final_price is worked out by SQLite. The discount only counts while offer_until has not passed.
+const COMPUTED = { final_price: "CASE WHEN offer_until >= '" + TODAY + "' THEN price_ksh * (1 - discount_percent / 100.0) ELSE price_ksh END" };
+
+const RULES = `- Every row is a chicken (kuku). Never filter on the word "chicken".
+- Prices are in Kenyan shillings (KSh). "2k" means 2000.
+- final_price is what the customer pays, with any offer that has not expired. Use it for any question about cost, cheap or expensive.
+- use is one of: eggs, meat, dual-purpose, show, decoration.
+- body_type is one of: free-range, layer, broiler, hybrid, ornamental, day-old chick, flat-pack.
+- age is in weeks. 0 means a day-old chick. "Grown" or "adult" means age of 16 or more.
+- dealer is the seller (a chicken company or a farmer) and area is where they are.
+- The cardboard chicken (breed Cardboard, dealer Carton Kuku) costs about KSh 50. If the customer says they are broke, skint, have no money or cannot afford anything, return it with WHERE breed LIKE '%cardboard%'.`;
+
+let ITEMS = [];
+function toItems(columns, rows) {           // [[...], [...]] → [{breed: ..., price_ksh: ...}, ...]
+  return rows.map((r) => Object.fromEntries(columns.map((c, i) => [c, r[i]])));
+}
+async function loadCatalogue() {
+  try {
+    await AI.sql.open("chickens", CATALOGUE_CSV, { computed: COMPUTED });
+    const { columns, rows } = AI.sql.rows();
+    ITEMS = toItems(columns, rows);
+    renderCatalogue();
+  } catch (error) { $("count").textContent = AI.explain(error); }
+}
+
+/* ═══ 4. SEARCH: the AI writes an SQL query, the core runs it read-only ═══
+   Returns { answer, items, sql, extras }. */
+async function findItems(question) {
+  AI.settings.think = $("think").checked;              // the 🧠 Think switch
+  if (AI.settings.think) $("answer").textContent = "Thinking…";
+  $("thinking").textContent = ""; $("timing").textContent = "";
+  $("thinkBox").classList.toggle("hidden", !AI.settings.think);
+  const started = performance.now();
+  const r = await AI.sql.answer(question, { rules: RULES, wholeRows: true,
+                                           onToken: (text) => $("answer").textContent = text,
+                                           onThinking: (text) => $("thinking").textContent = text });
+  $("timing").textContent = "Answered in " + ((performance.now() - started) / 1000).toFixed(1) + " s" +
+                            (AI.settings.think ? " with thinking on" : "");
+  return {
+    answer: r.error || r.answer,
+    items: toItems(r.columns, r.rows),
+    sql: r.sql,
+    extras: r.columns.filter((c) => !AI.sql.columns.includes(c) && !(c in AI.sql.computed)),   // anything else the AI worked out
+  };
+}
+
+/* ═══ 5. THE PAGE: views, cards, chips ═══ */
+const $ = (id) => document.getElementById(id);
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = text;
+  return node;
+}
+
+let lastShop = "catalogue";                // the shop view to come back to from Settings
+function show(view) {
+  if (view !== "settings") lastShop = view;
+  ["catalogue", "results", "settings"].forEach((v) => $("view-" + v).classList.toggle("hidden", v !== view));
+  document.querySelector(".page").classList.toggle("on-settings", view === "settings");
+  $("tabshop").classList.toggle("on", view !== "settings"); $("tabset").classList.toggle("on", view === "settings");
+  window.scrollTo(0, 0);
+}
+
+function card(item, extras = []) {
+  const div = el("div", "card");
+  const pic = el("div", "pic", pictureFor(item));
+  div.appendChild(pic);
+
+  const offerOff = offerOn(item) ? Number(item[CARD.discount]) : 0;
+  const off = Math.round(100 * (1 - (1 - offerOff / 100) * (1 - GAME_OFF / 100)));   // offer + rhythm discount
+  if (off > 0) div.appendChild(el("span", "badge", "-" + off + "%"));
+  if (item[CARD.tag]) div.appendChild(el("span", "tag", item[CARD.tag]));
+  div.appendChild(el("div", "title", item[CARD.title]));
+  div.appendChild(el("div", "sub", item[CARD.subtitle]));
+  if (item[CARD.price] != null) {
+    const price = Number(item[CARD.price]);
+    const line = el("div", "price", MONEY(price * (1 - off / 100)));
+    if (off > 0) line.appendChild(el("span", "was", MONEY(price)));
+    div.appendChild(line);
+  }
+  const details = CARD.details.map((c) => (FORMAT[c] && item[c] != null ? FORMAT[c](item[c]) : item[c])).filter((v) => v != null && v !== "");
+  if (details.length) div.appendChild(el("div", "meta", details.join(" · ")));
+  if (offerOff > 0) div.appendChild(el("span", "extra", "Offer until " + item[CARD.offerEnd]));
+  for (const c of extras) div.appendChild(el("span", "extra", c + ": " + item[c]));
+  if (item[CARD.price] != null) {              // the price the buyer sees, offer and rhythm discount included
+    const unit = Math.round(Number(item[CARD.price]) * (1 - off / 100));
+    const buy = el("button", "buy", "Buy"); buy.onclick = () => openBuy(item, unit); div.appendChild(buy);
+  }
+  return div;
+}
+
+let activeCategory = "all";
+function renderCatalogue() {
+  const categories = ["all", ...new Set(ITEMS.map((i) => i[CARD.category]))];
+  $("chips").innerHTML = "";
+  categories.forEach((c) => {
+    const chip = el("button", "chip" + (c === activeCategory ? " on" : ""), c);
+    chip.onclick = () => { activeCategory = c; renderCatalogue(); };
+    $("chips").appendChild(chip);
+  });
+  const shown = sortItems(ITEMS.filter((i) => activeCategory === "all" || i[CARD.category] === activeCategory));
+  $("grid").innerHTML = "";
+  shown.forEach((item) => $("grid").appendChild(card(item)));
+  $("count").textContent = shown.length + " chickens";
+}
+
+async function search() {
+  const question = $("question").value.trim();
+  if (!question) return;
+  openResults();
+  $("answer").textContent = "Looking…"; $("resultGrid").innerHTML = ""; $("sqlBox").classList.add("hidden");
+  try {
+    const { answer, items, sql, extras } = await findItems(question);
+    $("answer").textContent = answer;
+    items.forEach((item) => $("resultGrid").appendChild(card(item, extras)));
+    if (sql && SETTINGS.showSql) { $("sql").textContent = sql; $("sqlBox").classList.remove("hidden"); }
+  } catch (error) {
+    if (/Not connected/i.test(String((error && error.message) || error))) {       // the AI server hasn't been connected yet
+      $("timing").textContent = "";
+      $("answer").textContent = "The AI helper isn't connected yet. Open Settings, paste your Colab address and press Connect, then ask again.\n";
+      const go = el("button", "try", "⚙️ Open Settings"); go.onclick = () => show("settings"); $("answer").appendChild(go);
+    } else $("answer").textContent = AI.explain(error);
+  }
+}
+
+$("ask").onclick = search;
+$("question").onkeydown = (e) => { if (e.key === "Enter") search(); };
+// PWA 4: the phone's Back button closes the results instead of the app
+function openResults() {
+  if (!history.state || history.state.view !== "results") history.pushState({ view: "results" }, "");
+  show("results");
+}
+window.addEventListener("popstate", () => show("catalogue"));
+$("back").onclick = () => history.back();
+loadCatalogue();
+
+// PWA 5: the AI server. The tunnel URL changes every Colab session.
+// It comes from the QR code (?server=...), or the last URL that worked, or the URL box.
+async function connectTo(url, { quiet = false } = {}) {
+  $("status").textContent = "Connecting…"; $("status").className = "";
+  try {
+    await AI.connect(url);
+    $("url").value = url.trim();
+    try { localStorage.setItem("ollama_url", url.trim()); } catch (e) {}
+    $("status").textContent = "AI online"; $("status").className = "good";
+    document.body.classList.add("online"); document.body.classList.remove("show-server");
+    return true;
+  } catch (error) {
+    $("status").textContent = "AI offline"; $("status").className = "bad";
+    document.body.classList.remove("online");
+    if (!quiet) alert(AI.explain(error));
+    return false;
+  }
+}
+
+// A new tunnel can take a few seconds before a phone can reach it, so the QR link tries 4 times, 5 s apart.
+// Its address is saved straight away: it is the newest one, even if it isn't reachable yet.
+async function connectFromLink(url) {
+  try { localStorage.setItem("ollama_url", url.trim()); } catch (e) {}
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    if (await connectTo(url, { quiet: attempt < 4 })) return;
+    if (attempt < 4) { $("status").textContent = "Retrying…"; await new Promise((wait) => setTimeout(wait, 5000)); }
+  }
+}
+$("connect").onclick = () => connectTo($("url").value);
+$("status").onclick = () => document.body.classList.toggle("show-server");
+
+const fromLink = new URLSearchParams(location.search).get("server");
+let lastURL = "";
+try { lastURL = localStorage.getItem("ollama_url") || ""; } catch (e) {}
+$("url").value = fromLink || lastURL;
+if (fromLink) { history.replaceState(null, "", location.pathname); connectFromLink(fromLink); }
+else if (lastURL) connectTo(lastURL, { quiet: true });
+
+/* ═══ 6. THE DANCING CHICKEN RHYTHM GAME: hit 80% of the notes for 10% off, 95% for 20% off (hard mode) ═══ */
+const GAME = { keys: ["d", "f", "j", "k"], notes: 70, gap0: 520, gapMin: 240, pairEvery: 5, fall: 600, window: 250, perfect: 125, win: 0.8, great: 0.95, off: 10, offGreat: 20, W: 320, H: 480, HIT: 410 };
+let run = null;                            // the round in progress
+const gx = $("gc").getContext("2d");
+
+function panel(title, text, buttons) {
+  $("gtitle").textContent = title; $("gtext").textContent = text; $("gbtns").innerHTML = "";
+  buttons.forEach(([label, fn]) => { const b = el("button", "gbtn", label); b.onclick = fn; $("gbtns").appendChild(b); });
+  $("gpanel").classList.remove("hidden");
+}
+function openGame() {
+  if (document.activeElement) document.activeElement.blur();
+  $("game").classList.remove("hidden");
+  panel("🐔 Dance with the chicken", LEVEL_NAMES[SETTINGS.level].toUpperCase() + " MODE! Hit D F J K (or tap the lanes) as the notes reach the line. Wrong presses cost you a hit. Hit " + Math.round(GAME.win * 100) + "% to win " + GAME.off + "% off everything, " + Math.round(GAME.great * 100) + "% for " + GAME.offGreat + "% off.",
+        [["Start", startGame], ["Not now", closeGame]]);
+}
+function closeGame() { run = null; $("game").classList.add("hidden"); }
+function goHome() { closeGame(); renderCatalogue(); show("catalogue"); }
+function say(text) { if (run) { run.flash = text; run.flashAt = performance.now(); } }
+
+function startGame() {
+  $("gpanel").classList.add("hidden");
+  const notes = []; let time = 1500;
+  for (let i = 0; i < GAME.notes; i++) {          // the notes speed up as the song goes on, and every 5th comes as a pair
+    const lane = Math.floor(Math.random() * 4);
+    notes.push({ lane, time, state: "" });
+    if (i % GAME.pairEvery === GAME.pairEvery - 1) notes.push({ lane: (lane + 1 + Math.floor(Math.random() * 3)) % 4, time, state: "" });
+    time += Math.max(GAME.gapMin, GAME.gap0 - i * 6);
+  }
+  run = { notes, start: performance.now(), hits: 0, combo: 0, flash: "", flashAt: 0, parts: [], rings: [] };
+  requestAnimationFrame(frame);
+}
+
+function boom(lane) {                     // a little explosion on the hit line
+  const x = lane * (GAME.W / 4) + GAME.W / 8, now = performance.now();
+  run.rings.push({ x, at: now });
+  for (let i = 0; i < 14; i++) {
+    const a = Math.random() * Math.PI * 2, s = 60 + Math.random() * 160;
+    run.parts.push({ x, vx: Math.cos(a) * s, vy: Math.sin(a) * s, at: now, color: ["#FFC83D", "#FF5C39", "#F6F1E7"][i % 3] });
+  }
+}
+
+function judge(lane) {
+  if (!run) return;
+  const t = performance.now() - run.start;
+  run.lit = run.lit || []; run.lit[lane] = performance.now();      // the lane flashes when you press
+  const n = run.notes.filter((n) => !n.state && n.lane === lane && Math.abs(n.time - t) <= GAME.window)
+                     .sort((a, b) => Math.abs(a.time - t) - Math.abs(b.time - t))[0];   // the nearest note counts
+  if (!n) { run.combo = 0; run.hits = Math.max(0, run.hits - 1); say("Miss"); return; }   // a wrong press costs a hit
+  n.state = "hit"; run.hits++; run.combo++;
+  say(Math.abs(n.time - t) <= GAME.perfect ? "Perfect!" : "Good");
+  boom(lane);
+}
+
+function frame() {
+  if (!run) return;
+  const t = performance.now() - run.start, w = GAME.W / 4;
+  run.notes.forEach((n) => { if (!n.state && t - n.time > GAME.window) { n.state = "miss"; run.combo = 0; say("Miss"); } });
+  gx.clearRect(0, 0, GAME.W, GAME.H);
+  gx.textAlign = "center";
+  for (let i = 0; i < 4; i++) {
+    gx.fillStyle = i % 2 ? "#241E15" : "#2A2318"; gx.fillRect(i * w, 0, w, GAME.H);
+    if (run.lit && performance.now() - (run.lit[i] || 0) < 120) { gx.fillStyle = "rgba(255,200,61,.25)"; gx.fillRect(i * w, 0, w, GAME.H); }
+    gx.fillStyle = "#A89F8C"; gx.font = "600 20px Inter, sans-serif"; gx.fillText(GAME.keys[i].toUpperCase(), i * w + w / 2, GAME.HIT + 50);
+  }
+  gx.fillStyle = "#FFC83D"; gx.fillRect(0, GAME.HIT - 2, GAME.W, 4);
+  run.notes.forEach((n) => {
+    if (n.state) return;
+    const y = GAME.HIT * (1 - (n.time - t) / GAME.fall);
+    if (y > -20) gx.fillRect(n.lane * w + 6, y - 14, w - 12, 28);
+  });
+  const now = performance.now();
+  run.parts = run.parts.filter((p) => now - p.at < 500);
+  run.rings = run.rings.filter((r) => now - r.at < 300);
+  run.parts.forEach((p) => {                // sparks fly out and fall a little
+    const age = (now - p.at) / 1000;
+    gx.globalAlpha = 1 - age / 0.5; gx.fillStyle = p.color;
+    gx.fillRect(p.x + p.vx * age, GAME.HIT + p.vy * age + 250 * age * age, 4, 4);
+  });
+  run.rings.forEach((r) => {                // a ring that grows and fades
+    const k = (now - r.at) / 300;
+    gx.globalAlpha = 1 - k; gx.strokeStyle = "#FFC83D"; gx.lineWidth = 3;
+    gx.beginPath(); gx.arc(r.x, GAME.HIT, 8 + k * 30, 0, Math.PI * 2); gx.stroke();
+  });
+  gx.globalAlpha = 1;
+  if (performance.now() - run.flashAt < 400) { gx.fillStyle = "#F6F1E7"; gx.font = "700 24px Inter, sans-serif"; gx.fillText(run.flash, GAME.W / 2, 200); }
+  gx.textAlign = "left"; gx.fillStyle = "#F6F1E7"; gx.font = "600 16px Inter, sans-serif";
+  gx.fillText(run.hits + "/" + run.notes.length + "   combo " + run.combo, 10, 24);
+  if (run.notes.every((n) => n.state)) return finish();
+  requestAnimationFrame(frame);
+}
+
+function finish() {
+  const share = run.hits / run.notes.length, pct = Math.round(share * 100);
+  run = null;
+  if (share < GAME.win)
+    return panel("You lost 😢", "You hit " + pct + "% and needed " + Math.round(GAME.win * 100) + "%.", [["Retry", startGame], ["Back to home", goHome]]);
+  const off = share >= GAME.great ? GAME.offGreat : GAME.off;     // harder levels pay more
+  GAME_OFF = Math.max(GAME_OFF, off);
+  $("deal").textContent = "🎉 Rhythm discount: " + GAME_OFF + "% off everything"; $("deal").classList.remove("hidden");
+  panel("🎉 You won " + off + "% off!", "You hit " + pct + "%. Your discount is on every chicken in the shop.", [["Shop with my discount", goHome], ["Play again", startGame]]);
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("game").classList.contains("hidden")) return closeGame();
+  if (!run || e.repeat) return;
+  const lane = GAME.keys.indexOf(e.key.toLowerCase());
+  if (lane >= 0) { e.preventDefault(); judge(lane); }
+});
+$("gc").addEventListener("pointerdown", (e) => { if (run) judge(Math.min(3, Math.floor((e.offsetX / $("gc").clientWidth) * 4))); });
+$("dancer").onclick = openGame;
+document.querySelectorAll(".try").forEach((b) => b.onclick = () => { $("question").value = b.textContent; search(); });   // example questions
+
+/* ═══ 7. BUYING: a realistic but pretend checkout. No real money moves, no seller is told, and orders stay in this browser. ═══ */
+const ORDERS_KEY = "chickwho_orders", SHOP_NAME = "Chickwho Chickware", TILL = "123456";
+const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const code = (n) => Array.from({ length: n }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789"[Math.floor(Math.random() * 34)]).join("");
+function loadOrders() { try { return JSON.parse(localStorage.getItem(ORDERS_KEY)) || []; } catch (e) { return []; } }
+function saveOrder(order) { try { localStorage.setItem(ORDERS_KEY, JSON.stringify([order, ...loadOrders()])); } catch (e) {} updateOrdersButton(); }
+function updateOrdersButton() { const n = loadOrders().length; $("orders").textContent = "🧾 My orders" + (n ? " (" + n + ")" : ""); }
+function openSheet(htmlText) { $("sheet").innerHTML = htmlText; $("checkout").classList.remove("hidden"); }
+function closeSheet() { $("checkout").classList.add("hidden"); }
+const payText = (o) => o.pay === "mpesa" ? "Paid " + MONEY(o.total) + " by M-Pesa (" + o.ref + ")" : "Pay " + MONEY(o.total) + " to the seller on " + (o.fulfil === "deliver" ? "delivery" : "pickup");
+
+function timeline(o) {                      // order progress moves on with time, like a real order
+  const mins = (Date.now() - o.ts) / 60000, at = mins < 0.5 ? 0 : mins < 2 ? 1 : 2;
+  const steps = ["Order received", "Seller confirmed", o.fulfil === "deliver" ? "Out for delivery" : "Ready for pickup"];
+  return `<div class="steps">` + steps.map((t, i) => `<span class="${i <= at ? "done" : ""}">${i <= at ? "✓" : "○"} ${t}</span>`).join("") + `</div>`;
+}
+const spinner = (title, text) => openSheet(`<h2>${title}</h2><p class="sm">${text}</p><div class="spin"></div>`);
+
+function askPin(total, phone) {              // the pretend M-Pesa prompt on the buyer's phone
+  return new Promise((resolve) => {
+    openSheet(`<h2>On your phone 📱</h2><div class="phone"><div class="screen"><div class="mp">M-PESA</div>
+      <p>Pay <b>${MONEY(total)}</b> to <b>${esc(SHOP_NAME)}</b>, Till ${TILL}?</p><p>Enter M-PESA PIN</p>
+      <input id="pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off">
+      <div class="err" id="perr"></div>
+      <div class="row"><button class="sbtn" id="pcancel">Cancel</button><button class="pbtn" id="pok">Send</button></div></div></div>
+      <p class="demo">Demo: type any 4 digits. Never type your real M-PESA PIN here.</p>`);
+    $("pcancel").onclick = () => resolve(false);
+    $("pok").onclick = () => { if (/^\d{4}$/.test($("pin").value)) resolve(true); else $("perr").textContent = "Enter any 4 digits."; };
+    $("pin").focus();
+  });
+}
+
+function openBuy(item, unit) {
+  openSheet(`<h2>Buy ${esc(item[CARD.title])}</h2>
+    <p class="sm">${esc(item[CARD.subtitle])} · sold by ${esc(item.dealer)} in ${esc(item.area)} · ${MONEY(unit)} each</p>
+    <label>How many? <input id="qty" type="number" min="1" max="50" value="1"></label>
+    <label>Your name <input id="bname" autocomplete="name"></label>
+    <label>Phone number <input id="bphone" placeholder="0712345678" inputmode="tel" autocomplete="tel"></label>
+    <label>Collect or deliver? <select id="bful"><option value="pickup">I will collect from the seller</option><option value="deliver">Deliver to me</option></select></label>
+    <label id="baddrw" class="hidden">Delivery address <input id="baddr" placeholder="Estate, street, landmark"></label>
+    <label>How will you pay? <select id="bpay"><option value="mpesa">M-Pesa</option><option value="cash">Cash on delivery or pickup</option></select></label>
+    <div class="total" id="btotal"></div><div class="err" id="berr"></div>
+    <div class="row"><button class="pbtn" id="bconfirm">Place order</button><button class="sbtn" id="bcancel">Cancel</button></div>
+    <p class="demo">Demo checkout: no real money moves and the seller is not contacted.</p>`);
+  const refresh = () => { $("btotal").textContent = "Total: " + MONEY(unit * (Number($("qty").value) || 0)); };
+  $("qty").oninput = refresh; refresh();
+  $("bname").value = SETTINGS.name || ""; $("bphone").value = SETTINGS.phone || "";   // from Settings
+  $("bful").onchange = () => $("baddrw").classList.toggle("hidden", $("bful").value !== "deliver");
+  $("bcancel").onclick = closeSheet;
+  $("bconfirm").onclick = async () => {
+    const qty = Number($("qty").value), buyer = $("bname").value.trim(), phone = $("bphone").value.replace(/[\s-]/g, ""),
+          fulfil = $("bful").value, address = $("baddr").value.trim(), pay = $("bpay").value, total = unit * qty;
+    const problem = !Number.isInteger(qty) || qty < 1 || qty > 50 ? "Choose between 1 and 50 chickens."
+                  : !buyer ? "Please add your name."
+                  : !/^(?:\+?254|0)[17]\d{8}$/.test(phone) ? "Enter a Kenyan phone number like 0712345678."
+                  : fulfil === "deliver" && !address ? "Please add a delivery address." : "";
+    if (problem) { $("berr").textContent = problem; return; }
+    let ref = "";
+    if (pay === "mpesa") {
+      spinner("Contacting M-Pesa…", "Sending a payment request to " + esc(phone)); await wait(1600);
+      if (!await askPin(total, phone)) {
+        openSheet(`<h2>Payment cancelled</h2><p>The request was cancelled, so no order was placed.</p><div class="row"><button class="pbtn" id="bagain">Try again</button><button class="sbtn" id="bclose">Close</button></div>`);
+        $("bagain").onclick = () => openBuy(item, unit); $("bclose").onclick = closeSheet; return;
+      }
+      spinner("Processing payment…", "Please wait a moment"); await wait(1500);
+      ref = code(10);
+    }
+    const now = new Date();
+    const order = { id: "CK-" + code(6), ts: now.getTime(), at: now.toLocaleString(), ref, breed: item[CARD.title], make: item[CARD.subtitle],
+                    dealer: item.dealer, area: item.area, qty, unit, total, buyer, phone, fulfil, address, pay };
+    saveOrder(order);
+    const sms = ref ? `<div class="sms">${ref} Confirmed. ${MONEY(total)}.00 paid to ${esc(SHOP_NAME)} on ${now.toLocaleDateString("en-GB", { day: "numeric", month: "numeric", year: "2-digit" })} at ${now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}.</div>` : "";
+    openSheet(`<h2>Order confirmed 🎉</h2><p class="sm">Order ${esc(order.id)} · ${esc(order.at)}</p>${sms}
+      <div class="line"><b>${qty} × ${esc(order.breed)}</b> (${esc(order.make)})</div>
+      <div class="line">From ${esc(order.dealer)}, ${esc(order.area)}</div>
+      <div class="line">${fulfil === "deliver" ? "Deliver to " + esc(address) : "Collect from the seller"} · ${esc(buyer)}, ${esc(phone)}</div>
+      <div class="total">${esc(payText(order))}</div>${timeline(order)}
+      <p class="demo">Demo checkout: no real money moved and the seller was not contacted.</p>
+      <div class="row"><button class="pbtn" id="bdone">Keep shopping</button><button class="sbtn" id="bmine">My orders</button></div>`);
+    $("bdone").onclick = closeSheet; $("bmine").onclick = showOrders;
+  };
+}
+
+function showOrders() {
+  const list = loadOrders();
+  openSheet(`<h2>My orders 🧾</h2><p class="sm">Saved in this browser only.</p>` +
+    (list.length ? list.map((o) => `<div class="order"><b>${esc(o.id)}</b> · ${esc(o.at)}<br>${o.qty} × ${esc(o.breed)} (${esc(o.make)}) from ${esc(o.dealer)}, ${esc(o.area)}<br>${esc(payText(o))}${timeline(o)}</div>`).join("")
+                 : "<p>No orders yet. Find a chicken you like and press Buy.</p>") +
+    `<div class="row"><button class="sbtn" id="sclose">Close</button></div>`);
+  $("sclose").onclick = closeSheet;
+}
+$("orders").onclick = showOrders;
+$("checkout").onclick = (e) => { if (e.target === $("checkout")) closeSheet(); };
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
+updateOrdersButton();
+
+/* ═══ 8. TABS: Shop and Settings ═══ */
+$("tabshop").onclick = () => show(lastShop);
+$("tabset").onclick = () => show("settings");
+
+/* ═══ 9. MORE SETTINGS: saved in this browser ═══ */
+const SKEY = "chickwho_settings";
+const DEFAULTS = { accent: "#C8431F", size: "normal", dancer: true, sort: "default", level: "hard", model: "qwen3:8b", temp: 0.2, showSql: true, think: false, name: "", phone: "" };
+const ZOOM = { small: 0.92, normal: 1, large: 1.12 };
+const LEVELS = {                            // rhythm game difficulty: only hard and up
+  hard:    { notes: 70, gap0: 520, gapMin: 240, pairEvery: 5, fall: 600, window: 250, perfect: 125, win: 0.8,  great: 0.95, off: 10, offGreat: 20 },
+  veryhard:{ notes: 90, gap0: 480, gapMin: 200, pairEvery: 4, fall: 450, window: 215, perfect: 105, win: 0.85, great: 0.97, off: 25, offGreat: 30 },
+  insane:  { notes: 110, gap0: 420, gapMin: 160, pairEvery: 3, fall: 330, window: 180, perfect: 90, win: 0.9,  great: 0.98, off: 35, offGreat: 50 },
+};
+const LEVEL_NAMES = { hard: "Hard", veryhard: "Very hard", insane: "Insanely hard" };
+let SETTINGS = { ...DEFAULTS };
+try { SETTINGS = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SKEY)) }; } catch (e) {}
+if (!LEVELS[SETTINGS.level]) SETTINGS.level = "hard";
+const saveSettings = () => { try { localStorage.setItem(SKEY, JSON.stringify(SETTINGS)); } catch (e) {} };
+
+function sortItems(list) {                  // the stall list order (search results keep the AI's order)
+  const price = (i) => Number(i[CARD.price]) * (1 - (offerOn(i) ? Number(i[CARD.discount]) : 0) / 100);
+  if (SETTINGS.sort === "low") return [...list].sort((a, b) => price(a) - price(b));
+  if (SETTINGS.sort === "high") return [...list].sort((a, b) => price(b) - price(a));
+  if (SETTINGS.sort === "young") return [...list].sort((a, b) => Number(a.age) - Number(b.age));
+  return list;
+}
+
+function applySettings() {
+  document.documentElement.style.setProperty("--accent", SETTINGS.accent);
+  document.body.style.zoom = ZOOM[SETTINGS.size] || 1;
+  $("dancer").classList.toggle("hidden", !SETTINGS.dancer);
+  Object.assign(GAME, LEVELS[SETTINGS.level] || LEVELS.hard);
+  AI.settings.chatModel = String(SETTINGS.model || "").trim() || DEFAULTS.model;
+  AI.settings.temperature = Number(SETTINGS.temp);
+  $("s-tempval").textContent = Number(SETTINGS.temp).toFixed(1);
+  if (ITEMS.length) renderCatalogue();
+}
+
+const BIND = [                              // [element id, setting, kind]
+  ["s-accent", "accent"], ["s-size", "size"], ["s-sort", "sort"], ["s-level", "level"], ["s-model", "model"], ["s-name", "name"], ["s-phone", "phone"],
+  ["s-temp", "temp", "number"], ["s-dancer", "dancer", "check"], ["s-sql", "showSql", "check"], ["think", "think", "check"],
+];
+function syncControls() { BIND.forEach(([id, key, kind]) => { if (kind === "check") $(id).checked = Boolean(SETTINGS[key]); else $(id).value = SETTINGS[key]; }); }
+BIND.forEach(([id, key, kind]) => {
+  const input = $(id);
+  input.addEventListener(kind === "check" || input.tagName === "SELECT" ? "change" : "input", () => {
+    SETTINGS[key] = kind === "check" ? input.checked : kind === "number" ? Number(input.value) : input.value;
+    saveSettings(); applySettings();
+  });
+});
+$("s-resetdeal").onclick = () => { GAME_OFF = 0; $("deal").classList.add("hidden"); if (ITEMS.length) renderCatalogue(); };
+$("s-clearorders").onclick = () => { if (confirm("Delete all your saved orders?")) { try { localStorage.removeItem(ORDERS_KEY); } catch (e) {} updateOrdersButton(); } };
+$("s-resetall").onclick = () => { if (confirm("Reset all settings?")) { SETTINGS = { ...DEFAULTS }; saveSettings(); syncControls(); applySettings(); } };
+syncControls(); applySettings();
+
+// PWA 6: the service worker makes the app installable and lets it open offline
+if ("serviceWorker" in navigator && window.isSecureContext && location.protocol.startsWith("http"))
+  navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
